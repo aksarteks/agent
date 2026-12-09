@@ -259,12 +259,12 @@ function openCard(id){
   const s=D.shops.find(x=>x.id===id);if(!s)return;cardId=id;
   const vs=visitsOf(id),d=debtOf(id),lv=vs[0];
   const k=me&&s.lat!=null?dist(me.lat,me.lng,s.lat,s.lng):null;
-  const items=v=>v.items&&v.items.length?v.items.map(i=>esc(i.name)+' × '+i.qty).join(', '):(n(v.total)?'Mol: '+som(v.total):'Faqat to\'lov');
+  const items=v=>v.items&&v.items.length?v.items.map(i=>esc(i.name)+' × '+i.qty).join(', '):(n(v.total)?'Mol: '+som(v.total):n(v.paid)?'Faqat to\'lov':'Bordi — hech narsa olmadi');
   $('cardBody').innerHTML=`
   <div class="hd"><div><h2>${esc(s.name)}</h2><div style="color:var(--mut)">${esc(s.note||'')}${k!=null?' · '+fdist(k):''}</div></div><button class="x" data-close>×</button></div>
   <div class="box"><div style="color:var(--mut);font-size:14px">Joriy qarz</div><div class="big ${d>0?'debt':'ok'}">${d>0?som(d):'Qarz yo\'q'}</div>
   ${lv?`<div style="font-size:14px">Oxirgi tashrif: <b>${fdate(lv.ts)}</b> (${ago(lv.ts)})<br>${items(lv)} · To'ladi: ${som(lv.paid)}</div>`:'<div style="font-size:14px;color:var(--mut)">Hali tashrif bo\'lmagan</div>'}</div>
-  <button class="btn w" id="cVisit">+ Tashrif kiritish</button>
+  <div class="row"><button class="btn" id="cVisit">+ Tashrif kiritish</button><button class="btn lt" id="cEmpty">Bordi — olmadi</button></div>
   <div class="row" style="margin-top:8px">
     ${s.phone?`<a class="btn lt" style="text-align:center;text-decoration:none" href="tel:${esc(s.phone.replace(/[^\d+]/g,''))}">Qo'ng'iroq</a>`:''}
     ${s.lat!=null?`<a class="btn lt" style="text-align:center;text-decoration:none" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener">Yo'l</a>`:''}
@@ -273,7 +273,8 @@ function openCard(id){
   ${s.phone?`<div style="margin-top:8px;color:var(--mut);font-size:14px">Tel: ${esc(s.phone)}</div>`:''}
   <div class="box"><b>Tashriflar tarixi</b>${vs.length?vs.map((v,i)=>`<div class="hist"><div class="row"><b style="flex:none">${fdate(v.ts)}</b><span style="text-align:right">${n(v.total)?'+'+som(v.total):''}</span></div><div style="color:var(--mut)">${items(v)}${v.cmt?' · '+esc(v.cmt):''}</div><div class="row"><span>To'ladi: <b class="ok">${som(v.paid)}</b></span><span style="text-align:right">Qarz: <b>${som(v.debtAfter)}</b></span></div>${i===0?`<button class="btn rd" style="margin-top:6px;min-height:36px;padding:6px 12px" data-delv="${esc(v.id)}">Xato — o'chirish</button>`:''}</div>`).join(''):'<div class="empty">Tarix bo\'sh</div>'}
   ${n(s.startDebt)?`<div class="hist" style="color:var(--mut)">Boshlang'ich qarz: ${som(s.startDebt)}</div>`:''}</div>`;
-  $('cVisit').onclick=()=>openVisit(id);$('cEdit').onclick=()=>openShopForm(id);
+  $('cVisit').onclick=()=>openVisit(id);
+  $('cEmpty').onclick=()=>{const b=debtOf(id),v={id:uid(),shopId:id,ts:Date.now(),items:[],total:0,paid:0,cmt:'',debtBefore:b,debtAfter:b};D.visits.push(v);touch('visit',v);render();openCard(id);toast('Tashrif belgilandi')};$('cEdit').onclick=()=>openShopForm(id);
   const dv=$('cardBody').querySelector('[data-delv]');
   if(dv){let arm=0;dv.onclick=()=>{if(Date.now()-arm>3000){arm=Date.now();return toast('Tasdiqlash uchun yana bosing')}del('visit',dv.dataset.delv);render();openCard(id);toast('Tashrif o\'chirildi')}}
   openSh('sh-card');
@@ -292,7 +293,6 @@ function openVisit(id){vId=id;vq={};$('vShop').textContent=D.shops.find(s=>s.id=
 $('vSave').onclick=()=>{
   const items=D.products.filter(p=>n(vq[p.id])>0).map(p=>({pid:p.id,name:p.name,price:n(p.price),qty:n(vq[p.id])}));
   const total=goods(),paid=n($('vPaid').value);
-  if(!total&&!paid)return toast('Mol yoki to\'lov kiriting');
   const before=debtOf(vId);
   const v={id:uid(),shopId:vId,ts:Date.now(),items,total,paid,cmt:$('vCmt').value.trim(),debtBefore:before,debtAfter:before+total-paid};
   D.visits.push(v);touch('visit',v);closeSh('sh-visit');render();toast('Tashrif saqlandi');openCard(vId);
