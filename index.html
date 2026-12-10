@@ -286,7 +286,7 @@ function renderNear(){
   let arr=shops().map(s=>({s,k:me&&s.lat!=null&&ME.role==='agent'?dist(me.lat,me.lng,s.lat,s.lng):null,d:shopDebt(s.id),lv:shopVisits(s.id)[0]}));
   if(q)arr=arr.filter(o=>(o.s.name+' '+(o.s.note||'')+' '+(o.s.phone||'')).toLowerCase().includes(q));
   arr.sort((a,b)=>(a.k??1e9)-(b.k??1e9)||a.s.name.localeCompare(b.s.name));
-  html+=arr.length?arr.slice(0,80).map(o=>`<div class="item" data-shop="${esc(o.s.id)}"><span class="dot" style="background:${o.d>0?'#d63a2f':'#0f8a5f'}"></span><div><div class="nm">${esc(o.s.name)}</div><div class="sub">${o.lv?'Oxirgi: '+ago(o.lv.ts)+(ME.role==='admin'?' · '+esc(pname(o.lv.agent_id)):''):"Hali tashrif yo'q"}${o.s.note?' · '+esc(o.s.note):''}</div></div><div class="rt">${o.k!=null?'<div class="sub">'+fdist(o.k)+'</div>':''}${o.d>0?'<div class="debt">'+som(o.d)+'</div>':"<div class='ok'>qarz yo'q</div>"}</div></div>`).join('')
+  html+=arr.length?arr.slice(0,80).map(o=>`<div class="item" data-shop="${esc(o.s.id)}"><span class="dot" style="background:${o.d>0?'#d63a2f':'#0f8a5f'}"></span><div><div class="nm">${esc(o.s.name)}</div><div class="sub">${o.lv?'Oxirgi: '+ago(o.lv.ts)+' · '+esc(pname(o.lv.agent_id)):"Hali tashrif yo'q"}${o.s.note?' · '+esc(o.s.note):''}</div></div><div class="rt">${o.k!=null?'<div class="sub">'+fdist(o.k)+'</div>':''}${o.d>0?'<div class="debt">'+som(o.d)+'</div>':"<div class='ok'>qarz yo'q</div>"}</div></div>`).join('')
     :`<div class="empty">${shops().length?'Topilmadi':"Hali do'kon yo'q. Do'kon oldida turib “+ Yangi do'kon” ni bosing."}</div>`;
   $('near').innerHTML=html;
   const ts=$('trailSel');if(ts)ts.onchange=()=>showTrail(ts.value);
@@ -300,17 +300,17 @@ function shopForm(id){
   <label>Do'kon nomi *</label><input id="fName" value="${esc(s?s.name:'')}">
   <label>Telefon raqami</label><input id="fPhone" type="tel" inputmode="tel" value="${esc(s?s.phone||'':'')}" placeholder="+998 __ ___ __ __">
   <label>Mo'ljal</label><textarea id="fNote" rows="2" placeholder="Masalan: bozor oldida, maktab yonida">${esc(s?s.note||'':'')}</textarea>
-  <label>${s?"Boshlang'ich (eski) qarz":"Eski qarzi (bo'lsa)"}</label><input id="fDebt" type="number" inputmode="numeric" value="${s&&n(s.start_debt)?n(s.start_debt):''}" placeholder="0">
+  ${!s||ME.role==='admin'?`<label>${s?"Boshlang'ich (eski) qarz — faqat admin tuzatadi":"Eski qarzi (bo'lsa)"}</label><input id="fDebt" type="number" inputmode="numeric" value="${s&&n(s.start_debt)?n(s.start_debt):''}" placeholder="0">`:`<div class="box sub">Qarzni qo'lda o'zgartirib bo'lmaydi. Do'kon pul bersa, kartadagi <b>“Qarz to'lovi”</b> orqali kiriting.</div>`}
   <label>Lokatsiya</label><div class="box" id="fLoc" style="margin-top:0"></div>
   <button class="btn w lt" id="fLocBtn">${s?'Lokatsiyani hozirgi joyimga almashtirish':'Hozirgi joyimni olish'}</button>
   <button class="btn w" style="margin-top:12px" id="fSave">Saqlash</button>
-  ${s?'<button class="btn w rd" style="margin-top:8px" id="fDel">Do‘konni o‘chirish</button>':''}`);
+  ${s&&ME.role==='admin'?'<button class="btn w rd" style="margin-top:8px" id="fDel">Do‘konni o‘chirish</button>':''}`);
   const sl=()=>$('fLoc').textContent=pos?`${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}${pos.acc?' (±'+Math.round(pos.acc)+' m)':''}`:'Lokatsiya olinmagan';sl();
   $('fLocBtn').onclick=()=>{if(!navigator.geolocation)return toast("GPS yo'q");$('fLoc').textContent='Aniqlanmoqda…';navigator.geolocation.getCurrentPosition(p=>{pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};sl()},()=>{toast('Lokatsiya olinmadi');sl()},{enableHighAccuracy:true,timeout:20000,maximumAge:0})};
   $('fSave').onclick=()=>{const name=$('fName').value.trim();if(!name)return toast("Do'kon nomini yozing");
-    const row=Object.assign(s?{...s}:{id:uid(),created_by:UID,deleted:false},{name,phone:$('fPhone').value.trim(),note:$('fNote').value.trim(),start_debt:n($('fDebt').value),lat:pos?pos.lat:null,lng:pos?pos.lng:null});
+    const row=Object.assign(s?{...s}:{id:uid(),created_by:UID,deleted:false},{name,phone:$('fPhone').value.trim(),note:$('fNote').value.trim(),start_debt:$('fDebt')?n($('fDebt').value):n(s&&s.start_debt),lat:pos?pos.lat:null,lng:pos?pos.lng:null});
     put('shops',row);toast('Saqlandi');openShop(row.id)};
-  if(s)$('fDel').onclick=()=>{if(!armed('delshop',"O'chirish uchun yana bir marta bosing"))return;put('shops',{...s,deleted:true});closeSheet();toast("O'chirildi")};
+  if($('fDel'))$('fDel').onclick=()=>{if(!armed('delshop',"O'chirish uchun yana bir marta bosing"))return;put('shops',{...s,deleted:true});closeSheet();toast("O'chirildi")};
 }
 
 /* ---- Do'kon kartasi ---- */
@@ -318,20 +318,21 @@ function openShop(id){
   const s=S.shops.find(x=>x.id===id);if(!s)return;
   const vs=shopVisits(id),d=shopDebt(id),lv=vs[0],isA=ME.role==='agent';
   const k=me&&s.lat!=null&&isA?dist(me.lat,me.lng,s.lat,s.lng):null;
-  const canDel=v=>ME.role==='admin'||(v.agent_id===UID&&Date.now()-tms(v.ts)<20*3600000);
+  const canDel=v=>ME.role==='admin'||(v.agent_id===UID&&Date.now()-tms(v.ts)<10*60000);
   openSheet(H(esc(s.name),esc(s.note||'')+(k!=null?' · '+fdist(k):''))+`
   <div class="box"><div class="sub">Joriy qarz</div><div class="big ${d>0?'debt':'ok'}">${d>0?som(d):"Qarz yo'q"}</div>
-  ${lv?`<div style="font-size:14px">Oxirgi tashrif: <b>${fdate(lv.ts)}</b> (${ago(lv.ts)})${ME.role==='admin'?' · '+esc(pname(lv.agent_id)):''}<br>${itemsText(lv)} · To'ladi: ${som(lv.paid)}</div>`:"<div class='sub'>Hali tashrif bo'lmagan</div>"}</div>
-  ${isA?`<div class="row"><button class="btn" id="cVisit">+ Tashrif kiritish</button><button class="btn lt" id="cEmpty">Bordi — olmadi</button></div>`:''}
+  ${lv?`<div style="font-size:14px">Oxirgi tashrif: <b>${fdate(lv.ts)}</b> (${ago(lv.ts)}) · ${esc(pname(lv.agent_id))}<br>${itemsText(lv)} · To'ladi: ${som(lv.paid)}</div>`:"<div class='sub'>Hali tashrif bo'lmagan</div>"}</div>
+  ${isA?`<div class="row"><button class="btn" id="cVisit">+ Tashrif kiritish</button><button class="btn lt" id="cEmpty">Bordi — olmadi</button></div>${d>0?`<button class="btn w lt" style="margin-top:8px" id="cPay">Qarz to'lovi</button>`:''}`:''}
   <div class="row" style="margin-top:8px">
     ${s.phone?`<a class="btn lt" href="tel:${esc(s.phone.replace(/[^\d+]/g,''))}">Qo'ng'iroq</a>`:''}
     ${s.lat!=null?`<a class="btn lt" href="https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}" target="_blank" rel="noopener">Yo'l</a>`:''}
     <button class="btn lt" id="cEdit">Tahrirlash</button></div>
   ${s.phone?`<div class="sub" style="margin-top:8px">Tel: ${esc(s.phone)}</div>`:''}
   <div class="box"><b>Tashriflar tarixi</b>${vs.length?vs.slice(0,100).map(v=>`<div class="hist"><div class="row"><b style="flex:none">${fdate(v.ts)}</b><span style="text-align:right">${n(v.total)?(n(v.total)>0?'+':'')+som(v.total):''}</span></div>
-    <div class="sub">${ME.role==='admin'?esc(pname(v.agent_id))+' · ':''}${itemsText(v)}${v.note?' · '+esc(v.note):''}</div>
+    <div class="sub"><b>${esc(pname(v.agent_id))}</b> · ${itemsText(v)}${v.note?' · '+esc(v.note):''}</div>
     <div class="row"><span>To'ladi: <b class="ok">${som(v.paid)}</b></span>${canDel(v)?`<span style="text-align:right"><button class="btn rd sm" data-delv="${esc(v.id)}">O'chirish</button></span>`:''}</div></div>`).join(''):"<div class='empty'>Tarix bo'sh</div>"}
   ${n(s.start_debt)?`<div class="hist sub">Boshlang'ich qarz: ${som(s.start_debt)}</div>`:''}</div>`);
+  if(isA&&$('cPay'))$('cPay').onclick=()=>payForm(id);
   if(isA){$('cVisit').onclick=()=>visitForm(id);$('cEmpty').onclick=()=>{saveSale({shop_id:id,items:[],ret:[],disc:0,total:0,paid:0,note:''});toast('Tashrif belgilandi');openShop(id)}}
   $('cEdit').onclick=()=>shopForm(id);
   pane.querySelectorAll('[data-delv]').forEach(b=>b.onclick=()=>{if(!armed('dv'+b.dataset.delv,"Tashrifni o'chirish uchun yana bosing"))return;const v=S.moves.find(m=>m.id===b.dataset.delv);put('moves',{...v,deleted:true});openShop(id);toast("Tashrif o'chirildi")});
@@ -368,6 +369,15 @@ function visitForm(sid){
     saveSale({shop_id:sid,items,ret,disc:n($('vDisc').value),total:tot(),paid:n($('vPaid').value),note:$('vNote').value.trim()});toast('Tashrif saqlandi');openShop(sid)};
 }
 
+function payForm(sid){
+  const s=S.shops.find(x=>x.id===sid),old=shopDebt(sid);
+  openSheet(H("Qarz to'lovi",esc(s.name))+`<div class="box"><div class="sum"><span>Joriy qarz</span><b class="debt">${som(old)}</b></div></div>
+  <label>Olingan pul</label><div class="row"><input id="pyAmt" type="number" inputmode="numeric" placeholder="0"><button class="btn lt" id="pyAll" style="flex:none">Hammasi</button></div>
+  <div class="box" id="pySum"></div><button class="btn w" id="pySave">Saqlash</button>`);
+  const calc=()=>{const p=n($('pyAmt').value),r=old-p;$('pySum').innerHTML=`<div class="sum t"><span>Qoladigan qarz</span><span class="${r>0?'debt':'ok'}">${som(r)}</span></div>`};calc();
+  $('pyAmt').oninput=calc;$('pyAll').onclick=()=>{$('pyAmt').value=Math.max(0,old);calc()};
+  $('pySave').onclick=()=>{const p=n($('pyAmt').value);if(p<=0)return toast('Summani kiriting');saveSale({shop_id:sid,items:[],ret:[],disc:0,total:0,paid:p,note:"Qarz to'lovi"});toast(som(p)+' qabul qilindi');openShop(sid)};
+}
 /* ---- Bugun (agent) ---- */
 $('day').value=dkey(Date.now());$('day').onchange=()=>renderToday();
 function statBoxes(vs){const g=vs.reduce((a,m)=>a+sumV(m.items),0),r=vs.reduce((a,m)=>a+sumV(m.ret),0),dc=vs.reduce((a,m)=>a+n(m.disc),0),t=vs.reduce((a,m)=>a+n(m.total),0),p=vs.reduce((a,m)=>a+n(m.paid),0);
@@ -397,7 +407,7 @@ function renderDebt(){const q=$('dq').value.trim().toLowerCase();
   let arr=shops().map(s=>({s,d:shopDebt(s.id),lv:shopVisits(s.id)[0]})).filter(o=>o.d>0).sort((a,b)=>b.d-a.d);
   $('dStats').innerHTML=`<div class="stat"><span>Jami qarz</span><b class="debt">${som(arr.reduce((a,o)=>a+o.d,0))}</b></div><div class="stat"><span>Qarzdor do'konlar</span><b>${arr.length}</b></div>`;
   if(q)arr=arr.filter(o=>(o.s.name+' '+(o.s.note||'')).toLowerCase().includes(q));
-  $('dList').innerHTML=arr.length?arr.map(o=>`<div class="item" data-shop="${esc(o.s.id)}"><div><div class="nm">${esc(o.s.name)}</div><div class="sub">${o.lv?'Oxirgi: '+ago(o.lv.ts)+(ME.role==='admin'?' · '+esc(pname(o.lv.agent_id)):''):''}</div></div><div class="rt debt">${som(o.d)}</div></div>`).join(''):"<div class='empty'>Qarzdor do'kon yo'q</div>"}
+  $('dList').innerHTML=arr.length?arr.map(o=>`<div class="item" data-shop="${esc(o.s.id)}"><div><div class="nm">${esc(o.s.name)}</div><div class="sub">${o.lv?'Oxirgi: '+ago(o.lv.ts)+' · '+esc(pname(o.lv.agent_id)):''}</div></div><div class="rt debt">${som(o.d)}</div></div>`).join(''):"<div class='empty'>Qarzdor do'kon yo'q</div>"}
 
 /* ================== ADMIN ================== */
 /* ---- Hisobot ---- */
